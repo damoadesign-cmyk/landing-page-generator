@@ -1,271 +1,124 @@
 """
-Gemini API를 사용하여 상세페이지 섹션 이미지를 생성하는 모듈
-Gemini 3 Pro Image Preview 모델 사용
+Pollinations.ai를 사용하여 상세페이지 섹션 이미지를 생성하는 모듈
+완전 무료 - API 키 불필요
 """
 
 import os
-import json
-import base64
 import time
+import requests
 from pathlib import Path
 from typing import Optional
-import requests
-from dotenv import load_dotenv
+from PIL import Image
+import io
 
-# .env 파일 로드
-load_dotenv()
 
-GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
-
-# Gemini 3 Pro Image Preview 모델 (Nano Banana Pro)
-MODEL_NAME = "gemini-3-pro-image-preview"
-GEMINI_API_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL_NAME}:generateContent"
+# 섹션별 짧은 프롬프트 (URL 길이 문제 방지)
+SECTION_PROMPTS = {
+    "02_pain": "Korean landing page pain points section, 3 worry cards in grid, empathy design, light gray background, professional UI, no illustration",
+    "08_authority": "Korean landing page authority section, professional headshot left side, credentials and bio right side, trust building design, clean layout",
+    "09_benefits": "Korean landing page benefits section, checklist items with icons, bonus items with gift icons, total value display, blue accent color",
+    "10_risk_removal": "Korean landing page guarantee section, trust seal badge top center, money back guarantee text, FAQ accordion below, safe secure design",
+    "11_comparison": "Korean landing page comparison section, two columns without vs with product, red X marks left green checkmarks right, clear contrast",
+    "12_target_filter": "Korean landing page target filter section, two columns recommended vs not recommended, green and gray theme, honest filtering design",
+}
 
 
 def generate_image(
     prompt: str,
     output_path: str,
     width: int = 1200,
-    height: int = 1200
+    height: int = 800
 ) -> Optional[str]:
     """
-    Gemini API를 사용하여 이미지를 생성합니다.
-
-    Args:
-        prompt: 이미지 생성 프롬프트
-        output_path: 저장할 파일 경로
-        width: 이미지 너비
-        height: 이미지 높이
-
-    Returns:
-        저장된 파일 경로 또는 None (실패시)
+    Pollinations.ai POST API로 이미지 생성합니다. (무료, API 키 불필요)
     """
-    if not GEMINI_API_KEY:
-        print("Error: GEMINI_API_KEY not found in .env")
-        return None
+    # 섹션 이름으로 짧은 프롬프트 선택
+    section_key = Path(output_path).stem
+    short_prompt = SECTION_PROMPTS.get(section_key)
 
-    # 프롬프트에 크기 정보 및 울트라 리얼리스틱 스타일 강제 추가
-    full_prompt = f"""Generate a PHOTOREALISTIC professional image.
-
-=== ABSOLUTE DIMENSION REQUIREMENTS ===
-1. EXACT SIZE: {width}x{height} pixels - NO EXCEPTIONS
-2. FULL BLEED: Content fills ENTIRE {width}x{height} canvas with NO margins
-3. DIMENSION LOCK: Output MUST be exactly {width}x{height} pixels
-
-=== ULTRA-REALISTIC PHOTOGRAPHY STYLE (CRITICAL - MUST FOLLOW) ===
-
-CAMERA QUALITY:
-- Shot on professional DSLR (Canon 5D Mark IV / Sony A7R IV quality)
-- High resolution, sharp details, professional color grading
-- Natural depth of field with beautiful bokeh where appropriate
-
-HUMAN MODELS (when showing people):
-- REAL Korean models with NATURAL skin texture
-- Visible pores, subtle skin details - NOT airbrushed plastic look
-- Professional makeup with glass-skin/dewy finish
-- Natural expressions, NOT AI-generated uncanny valley faces
-- Individual hair strands visible, professionally styled
-
-PRODUCT PHOTOGRAPHY:
-- Luxury cosmetic brand quality
-- Realistic reflections, refractions, material textures
-- Touchable cream/gel textures
-- Accurate glass/plastic light behavior
-
-LIGHTING:
-- Professional studio lighting with soft diffusion
-- Natural shadows and highlights
-- Rim lighting for skin glow effects
-
-STYLE REFERENCE:
-- Amorepacific, Sulwhasoo, Laneige flagship advertising
-- Vogue Korea beauty editorial
-- High-end department store imagery
-
-ABSOLUTELY AVOID:
-- Cartoon, illustration, vector art, or graphic design style
-- Flat colors or digital art look
-- Overly smooth, plastic-looking skin
-- Generic stock photo feel
-- AI-generated artifacts
-
-=== CONTENT ===
-{prompt}
-
-=== FINAL QUALITY CHECKLIST ===
-✓ Image is EXACTLY {width}x{height} pixels
-✓ Looks like a REAL photograph, not digital art
-✓ Skin has realistic texture with visible pores
-✓ Lighting creates natural shadows and highlights
-✓ Could be mistaken for actual brand advertisement
-✓ Korean text is elegant and perfectly readable"""
-
-    headers = {
-        "Content-Type": "application/json"
-    }
-
-    # Gemini 이미지 생성 API 형식
-    payload = {
-        "contents": [{
-            "parts": [{
-                "text": full_prompt
-            }]
-        }],
-        "generationConfig": {
-            "responseModalities": ["TEXT", "IMAGE"]
-        }
-    }
+    if short_prompt:
+        final_prompt = (
+            f"Professional Korean e-commerce landing page, {width}x{height}px, "
+            f"photorealistic style NOT illustration, full bleed no margins, "
+            f"modern clean design, blue primary color. {short_prompt}"
+        )
+    else:
+        final_prompt = _compress_prompt(prompt, width, height)
 
     try:
-        print(f"Calling API: {MODEL_NAME}")
+        print(f"  Generating {width}x{height} via Pollinations.ai...")
         response = requests.post(
-            f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
-            headers=headers,
-            json=payload,
-            timeout=180  # 3분 타임아웃
+            "https://image.pollinations.ai/prompt",
+            json={
+                "prompt": final_prompt,
+                "width": width,
+                "height": height,
+                "model": "flux",
+                "nologo": True,
+                "enhance": True,
+            },
+            timeout=120,
         )
 
-        if response.status_code != 200:
-            print(f"Error: API returned status {response.status_code}")
-            error_text = response.text[:500] if len(response.text) > 500 else response.text
-            print(f"Response: {error_text}")
+        if response.status_code != 200 or len(response.content) < 5000:
+            # POST 실패시 GET으로 재시도
+            import urllib.parse
+            encoded = urllib.parse.quote(final_prompt[:400])
+            url = f"https://image.pollinations.ai/prompt/{encoded}?width={width}&height={height}&model=flux&nologo=true"
+            response = requests.get(url, timeout=120)
+
+        if response.status_code != 200 or len(response.content) < 5000:
+            print(f"  Error: status={response.status_code}, size={len(response.content)}")
             return None
 
-        result = response.json()
+        img = Image.open(io.BytesIO(response.content)).convert("RGB")
+        if img.size != (width, height):
+            img = img.resize((width, height), Image.Resampling.LANCZOS)
 
-        # 응답에서 이미지 데이터 추출
-        candidates = result.get("candidates", [])
-        if not candidates:
-            print("Error: No candidates in response")
-            print(f"Full response: {json.dumps(result, indent=2)[:1000]}")
-            return None
+        Path(output_path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(output_path, "PNG", optimize=True)
 
-        parts = candidates[0].get("content", {}).get("parts", [])
-
-        for part in parts:
-            if "inlineData" in part:
-                image_data = part["inlineData"]["data"]
-                mime_type = part["inlineData"].get("mimeType", "image/png")
-                image_bytes = base64.b64decode(image_data)
-
-                # 디렉토리 생성
-                Path(output_path).parent.mkdir(parents=True, exist_ok=True)
-
-                with open(output_path, "wb") as f:
-                    f.write(image_bytes)
-
-                print(f"Image saved: {output_path} ({mime_type})")
-                return output_path
-
-        # 이미지가 없으면 텍스트 응답 확인
-        for part in parts:
-            if "text" in part:
-                print(f"Text response: {part['text'][:200]}")
-
-        print("Error: No image data in response")
-        return None
+        size_kb = os.path.getsize(output_path) // 1024
+        print(f"  Saved: {output_path} ({size_kb}KB)")
+        return output_path
 
     except requests.exceptions.Timeout:
-        print("Error: Request timed out (180s)")
-        return None
-    except requests.exceptions.RequestException as e:
-        print(f"Error: Request failed - {e}")
+        print("  Error: Timeout (120s)")
         return None
     except Exception as e:
-        print(f"Error: {e}")
-        import traceback
-        traceback.print_exc()
+        print(f"  Error: {e}")
         return None
 
 
-def generate_all_sections(
-    prompts_file: str,
-    output_dir: str,
-    delay_between: float = 2.0
-) -> list:
-    """
-    모든 섹션 이미지를 순차적으로 생성합니다.
-
-    Args:
-        prompts_file: gemini_prompts.json 파일 경로
-        output_dir: 출력 디렉토리
-        delay_between: API 호출 간 대기 시간 (초)
-
-    Returns:
-        생성된 이미지 경로 리스트
-    """
-    with open(prompts_file, "r", encoding="utf-8") as f:
-        prompts_data = json.load(f)
-
-    generated_images = []
-    total_sections = len(prompts_data)
-
-    for i, (section_key, section_data) in enumerate(prompts_data.items(), 1):
-        print(f"\n[{i}/{total_sections}] Generating {section_key}...")
-
-        prompt = section_data["prompt"]
-        width = section_data.get("width", 1200)
-        height = section_data.get("height", 600)
-        filename = section_data.get("filename", f"{section_key}.png")
-
-        output_path = os.path.join(output_dir, filename)
-
-        result = generate_image(prompt, output_path, width, height)
-
-        if result:
-            generated_images.append(result)
-        else:
-            print(f"Warning: Failed to generate {section_key}")
-
-        # API 레이트 리밋 방지를 위한 대기
-        if i < total_sections:
-            print(f"Waiting {delay_between}s before next request...")
-            time.sleep(delay_between)
-
-    print(f"\nGeneration complete: {len(generated_images)}/{total_sections} images")
-    return generated_images
+def _compress_prompt(prompt: str, width: int, height: int) -> str:
+    core = prompt
+    for marker in ["Layout:", "Background:"]:
+        if marker in prompt:
+            core = prompt[prompt.index(marker):]
+            break
+    base = (
+        f"Korean landing page section {width}x{height}px, "
+        "photorealistic NOT illustration, full bleed, modern design, "
+    )
+    return (base + core)[:400]
 
 
 def test_api_connection() -> bool:
-    """
-    API 연결을 테스트합니다.
-    """
-    if not GEMINI_API_KEY:
-        print("Error: GEMINI_API_KEY not found")
-        return False
-
-    print(f"API Key found: {GEMINI_API_KEY[:10]}...")
-
-    # 간단한 텍스트 생성으로 연결 테스트
-    headers = {"Content-Type": "application/json"}
-    payload = {
-        "contents": [{
-            "parts": [{"text": "Say 'API connection successful' in Korean."}]
-        }]
-    }
-
+    print("Testing Pollinations.ai connection...")
     try:
-        response = requests.post(
-            f"{GEMINI_API_URL}?key={GEMINI_API_KEY}",
-            headers=headers,
-            json=payload,
+        r = requests.get(
+            "https://image.pollinations.ai/prompt/test?width=64&height=64&nologo=true",
             timeout=30
         )
-
-        if response.status_code == 200:
-            print("API connection successful!")
+        if r.status_code == 200 and len(r.content) > 1000:
+            print("API connection successful! (Pollinations.ai - free, no key needed)")
             return True
-        else:
-            print(f"API test failed: {response.status_code}")
-            print(response.text)
-            return False
-
+        print(f"Test failed: {r.status_code}")
+        return False
     except Exception as e:
-        print(f"API test error: {e}")
+        print(f"Test error: {e}")
         return False
 
 
 if __name__ == "__main__":
-    # API 연결 테스트
-    print("Testing Gemini API connection...")
     test_api_connection()
