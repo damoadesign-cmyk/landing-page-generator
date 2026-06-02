@@ -303,3 +303,67 @@ final_page.pdf
 {project_name}_v1.png
 {project_name}_v2.png
 ```
+
+---
+
+## 모바일 스펙 (Mobile UX)
+
+### 기본 스펙
+| 항목 | 값 |
+|------|-----|
+| 너비 | **430px (iPhone 14 Pro Max 기준, 절대 고정)** |
+| DPI | 72 (웹용) / 144 (레티나) |
+| 포맷 | PNG |
+| 색상 모드 | sRGB |
+
+### 모바일 섹션별 높이
+| 섹션 | 높이 | 비고 |
+|------|------|------|
+| 01. Hero | 700px | 꽉 찬 첫인상 |
+| 02. Pain | 900px | 세로 스택 카드 |
+| 03. Problem | 750px | 이유 3개 세로 배치 |
+| 04. Story | 900px | Before/After 세로 흐름 |
+| 05. Solution | 500px | 심플 소개 |
+| 06. How It Works | 1000px | 단계 세로 스택 |
+| 07. Social Proof | 1200px | 후기 세로 스택 |
+| 08. Authority | 700px | 프로필 세로 배치 |
+| 09. Benefits | 1000px | 혜택 목록 세로 |
+| 10. Risk Removal | 750px | FAQ 세로 |
+| 11. Comparison | 600px | 2열 압축 |
+| 12. Target Filter | 600px | 2열 압축 |
+| 13. Final CTA | 700px | 마무리 강조 |
+
+**총 높이: ~10,100px**
+
+### 모바일 타이포그래피
+```
+- Hero Headline: 36-42px (Bold)
+- Section Headline: 28-32px
+- Subheadline: 18-22px
+- Body: 16px (Regular, 행간 1.7)
+- CTA 버튼: 18px Bold
+```
+
+### 모바일 레이아웃 원칙
+```
+- 단일 컬럼 (1-column layout)
+- 좌우 패딩: 20px
+- 섹션 패딩(상하): 48-64px
+- 버튼 최소 높이: 52px (터치 타겟)
+- 카드 간격: 16px
+- 이미지: 전체 너비 사용 (430px full bleed)
+```
+
+### 모바일 파일 명명 규칙
+```
+섹션 이미지:
+output/mobile/sections/
+  01_hero.png (430px)
+  02_pain.png (430px)
+  ...
+  13_final_cta.png (430px)
+
+최종 출력:
+output/mobile/final_page_mobile.png
+output/mobile/final_page_mobile.pdf
+```

@@ -17,7 +17,7 @@ from scripts.gemini_api import generate_image, test_api_connection
 from scripts.stitch_images import stitch_from_directory, create_preview
 
 
-# 섹션별 기본 높이
+# 섹션별 기본 높이 (데스크탑 1200px)
 SECTION_HEIGHTS = {
     "01_hero": 800,
     "02_pain": 600,
@@ -33,6 +33,26 @@ SECTION_HEIGHTS = {
     "12_target_filter": 400,
     "13_final_cta": 600
 }
+
+# 섹션별 모바일 높이 (430px)
+MOBILE_SECTION_HEIGHTS = {
+    "01_hero": 700,
+    "02_pain": 900,
+    "03_problem": 750,
+    "04_story": 900,
+    "05_solution": 500,
+    "06_how_it_works": 1000,
+    "07_social_proof": 1200,
+    "08_authority": 700,
+    "09_benefits": 1000,
+    "10_risk_removal": 750,
+    "11_comparison": 600,
+    "12_target_filter": 600,
+    "13_final_cta": 700
+}
+
+DESKTOP_WIDTH = 1200
+MOBILE_WIDTH = 430
 
 
 def create_sample_brief() -> Dict[str, Any]:
@@ -64,9 +84,40 @@ def create_sample_brief() -> Dict[str, Any]:
     }
 
 
-def generate_section_prompts(brief: Dict[str, Any]) -> Dict[str, Dict]:
+def _build_style_anchor(style: str, primary: str, accent: str, mobile: bool = False) -> str:
+    width = MOBILE_WIDTH if mobile else DESKTOP_WIDTH
+    layout_note = "SINGLE COLUMN LAYOUT: All elements stacked vertically\n4. TOUCH TARGETS: Min 52px height for buttons, 20px side padding" if mobile else "LAYOUT: Professional multi-column desktop layout"
+    return f"""
+=== CRITICAL REQUIREMENTS ===
+1. EXACT DIMENSIONS: Image must be EXACTLY {width}px wide
+2. FULL BLEED: Content fills ENTIRE {width}px width with NO margins or borders
+3. WIDTH LOCK: Width MUST be exactly {width} pixels, no deviation allowed
+4. {layout_note}
+
+=== PHOTOGRAPHY STYLE (MANDATORY) ===
+- Use REALISTIC PHOTOGRAPHY style, NOT illustrations or cartoons
+- When showing people: Use REAL HUMAN MODELS with natural skin texture
+- Professional photography lighting and composition
+- Photo-realistic quality like high-end Korean beauty advertisements
+- Style reference: Sulwhasoo, Innisfree, Laneige advertising quality
+
+=== DESIGN STYLE ===
+Style: {style}, modern, professional Korean {"mobile" if mobile else "desktop"} landing page design.
+Color palette: Primary {primary}, Accent {accent}, clean white/gray backgrounds.
+Typography: {"36-42px Bold headlines, 16px body, large CTA buttons" if mobile else "56-72px Bold headlines, 18px body, professional CTA"}.
+
+=== FINAL CHECKLIST ===
+✓ Image is EXACTLY {width} pixels wide
+✓ Content fills full width with NO side margins
+✓ People shown are realistic photos, NOT illustrations
+✓ Korean text is clear and readable
+"""
+
+
+def generate_section_prompts(brief: Dict[str, Any], mobile: bool = False) -> Dict[str, Dict]:
     """
     Brief 정보를 바탕으로 13개 섹션의 Gemini 프롬프트를 생성합니다.
+    mobile=True이면 430px 모바일 버전을 생성합니다.
     """
     style = brief.get("style_preset", "minimal")
     colors = brief.get("brand_colors", {})
@@ -81,43 +132,28 @@ def generate_section_prompts(brief: Dict[str, Any]) -> Dict[str, Dict]:
     price = brief.get("price", {})
     urgency = brief.get("urgency", {})
 
-    # 공통 스타일 앵커 (크기 고정 + 실사 스타일 필수)
-    style_anchor = f"""
-=== CRITICAL REQUIREMENTS ===
-1. EXACT DIMENSIONS: Image must be EXACTLY 1200px wide
-2. FULL BLEED: Content fills ENTIRE 1200px width with NO margins or borders
-3. WIDTH LOCK: Width MUST be exactly 1200 pixels, no deviation allowed
+    heights = MOBILE_SECTION_HEIGHTS if mobile else SECTION_HEIGHTS
+    width = MOBILE_WIDTH if mobile else DESKTOP_WIDTH
+    style_anchor = _build_style_anchor(style, primary, accent, mobile)
 
-=== PHOTOGRAPHY STYLE (MANDATORY) ===
-- Use REALISTIC PHOTOGRAPHY style, NOT illustrations or cartoons
-- When showing people: Use REAL HUMAN MODELS with natural skin texture
-- Professional photography lighting and composition
-- Photo-realistic quality like high-end Korean beauty advertisements
-- Style reference: Sulwhasoo, Innisfree, Laneige advertising quality
-
-=== DESIGN STYLE ===
-Style: {style}, modern, professional Korean landing page design.
-Color palette: Primary {primary}, Accent {accent}, clean white/gray backgrounds.
-Typography: Bold Korean headlines, clean body text, professional atmosphere.
-
-=== FINAL CHECKLIST ===
-✓ Image is EXACTLY 1200 pixels wide
-✓ Content fills full width with NO side margins
-✓ People shown are realistic photos, NOT illustrations
-✓ Korean text is clear and readable
-"""
+    pain_layout = "3 pain point cards stacked vertically" if mobile else "3 pain point cards in horizontal layout"
+    how_layout = "3-step vertical process list" if mobile else "3-step horizontal process"
+    proof_layout = "testimonial cards stacked vertically (1 per row)" if mobile else "3 testimonial cards side by side"
+    authority_layout = "photo top, bio below (vertical)" if mobile else "Left: photo, Right: bio"
+    benefits_layout = "benefits list then bonus list, full width" if mobile else "Left: benefits, Right: bonuses"
+    comparison_layout = "two columns compressed, or stacked rows" if mobile else "two columns side by side"
 
     prompts = {
         "01_hero": {
             "prompt": f"""Create a hero section for a Korean landing page.
-Dimensions: 1200x800 pixels.
+Dimensions: {width}x{heights['01_hero']} pixels.
 {style_anchor}
 
 Layout:
 - Top-right: Small urgency badge with text "{urgency.get('value', '한정 특가')}"
 - Center: Large headline area for Korean text
 - Below: Subheadline area
-- Bottom-center: Large CTA button with text "지금 시작하기"
+- Bottom-center: Large CTA button with text "지금 시작하기"{"  (full width, rounded)" if mobile else ""}
 
 Background: Gradient from {primary} to darker shade.
 Include: Subtle geometric shapes, professional glow effects.
@@ -125,21 +161,21 @@ Mood: Trustworthy, action-oriented, premium feel.
 
 Key message concept: "{benefit}"
 """,
-            "width": 1200,
-            "height": 800,
+            "width": width,
+            "height": heights["01_hero"],
             "filename": "01_hero.png"
         },
 
         "02_pain": {
             "prompt": f"""Create a pain points section for Korean landing page.
-Dimensions: 1200x600 pixels.
+Dimensions: {width}x{heights['02_pain']} pixels.
 {style_anchor}
 
 Background: Light gray (#F3F4F6)
 
 Layout:
 - Top: Section intro "이런 고민 하고 계신가요?"
-- Center: 3 pain point cards in horizontal layout
+- Center: {pain_layout}
 - Each card: Worry icon + text area
 
 Pain point concepts related to: "{problem}"
@@ -147,14 +183,14 @@ Pain point concepts related to: "{problem}"
 Visual mood: Empathetic, the reader should feel "이거 내 얘기다"
 Include: Stress/worry related icons, soft card shadows.
 """,
-            "width": 1200,
-            "height": 600,
+            "width": width,
+            "height": heights["02_pain"],
             "filename": "02_pain.png"
         },
 
         "03_problem": {
             "prompt": f"""Create a problem definition section.
-Dimensions: 1200x500 pixels.
+Dimensions: {width}x{heights['03_problem']} pixels.
 {style_anchor}
 
 Background: White
@@ -167,34 +203,33 @@ Layout:
 Concept: Reframing the problem - it's not their fault, the system is broken.
 Include: Connecting arrows, numbered points, highlight effects.
 """,
-            "width": 1200,
-            "height": 500,
+            "width": width,
+            "height": heights["03_problem"],
             "filename": "03_problem.png"
         },
 
         "04_story": {
             "prompt": f"""Create a before/after transformation section.
-Dimensions: 1200x700 pixels.
+Dimensions: {width}x{heights['04_story']} pixels.
 {style_anchor}
 
 Layout:
-- Left side or top: "Before" state (muted colors, stressed imagery)
+- {"Top: Before state, Bottom: After state (vertical flow)" if mobile else "Left side: Before state, Right side: After state"}
 - Center: Transformation arrow or timeline
-- Right side or bottom: "After" state (vibrant, successful imagery)
 
 Before concept: Struggling with "{problem}"
 After concept: Achieving "{benefit}"
 
 Include: Contrast between struggle and success, upward graphs, checkmarks.
 """,
-            "width": 1200,
-            "height": 700,
+            "width": width,
+            "height": heights["04_story"],
             "filename": "04_story.png"
         },
 
         "05_solution": {
             "prompt": f"""Create a solution introduction section.
-Dimensions: 1200x400 pixels.
+Dimensions: {width}x{heights['05_solution']} pixels.
 {style_anchor}
 
 Background: White with subtle accent
@@ -207,93 +242,93 @@ Layout:
 Simple, clean, impactful introduction.
 Include: Product logo placeholder, clean typography, subtle brand colors.
 """,
-            "width": 1200,
-            "height": 400,
+            "width": width,
+            "height": heights["05_solution"],
             "filename": "05_solution.png"
         },
 
         "06_how_it_works": {
             "prompt": f"""Create a "how it works" process section.
-Dimensions: 1200x600 pixels.
+Dimensions: {width}x{heights['06_how_it_works']} pixels.
 {style_anchor}
 
 Background: Light gray (#F3F4F6)
 
 Layout:
 - Header: "이렇게 작동합니다"
-- Center: 3-step horizontal process
+- Center: {how_layout}
 - Each step: Number circle + Icon + Title + Brief description
 
 Steps should show simple progression to results.
 Include: Connecting lines between steps, clean icons, progress indication.
 """,
-            "width": 1200,
-            "height": 600,
+            "width": width,
+            "height": heights["06_how_it_works"],
             "filename": "06_how_it_works.png"
         },
 
         "07_social_proof": {
             "prompt": f"""Create a social proof/testimonials section.
-Dimensions: 1200x800 pixels.
+Dimensions: {width}x{heights['07_social_proof']} pixels.
 {style_anchor}
 
 Background: White
 
 Layout:
 - Top: Stats bar with 3 large numbers (users, satisfaction, results)
-- Center: 3 testimonial cards
+- Center: {proof_layout}
 - Each card: Avatar circle + Quote + Name + Result achieved
 
 Include: Star ratings, quote marks, verified badges, result highlights.
 Mood: Trust-building, credible, impressive numbers.
 """,
-            "width": 1200,
-            "height": 800,
+            "width": width,
+            "height": heights["07_social_proof"],
             "filename": "07_social_proof.png"
         },
 
         "08_authority": {
             "prompt": f"""Create an authority/about section.
-Dimensions: 1200x500 pixels.
+Dimensions: {width}x{heights['08_authority']} pixels.
 {style_anchor}
 
 Background: Light gray (#F3F4F6)
 
 Layout:
-- Left: Professional headshot placeholder (circle frame)
-- Right: Bio area, credentials list, personal message
+- {authority_layout}
+- Bio area, credentials list, personal message
 
 Include: Credential badges/icons, professional atmosphere, trust indicators.
 Mood: Expert, trustworthy, relatable.
 """,
-            "width": 1200,
-            "height": 500,
+            "width": width,
+            "height": heights["08_authority"],
             "filename": "08_authority.png"
         },
 
         "09_benefits": {
             "prompt": f"""Create a benefits and bonus section.
-Dimensions: 1200x700 pixels.
+Dimensions: {width}x{heights['09_benefits']} pixels.
 {style_anchor}
 
 Background: Subtle {primary} tint
 
 Layout:
+- {benefits_layout}
 - Top: "What you get" header
-- Center-left: Benefits list with checkmarks (5-6 items)
-- Center-right: Bonus items with gift icons
+- Checkmarks for benefits, gift icons for bonuses
 - Bottom: Total value calculation
 
 Include: Checkmark icons, gift/star icons, value strikethrough, highlight on savings.
 """,
-            "width": 1200,
-            "height": 700,
+            "width": width,
+            "height": heights["09_benefits"],
             "filename": "09_benefits.png"
         },
 
         "10_risk_removal": {
             "prompt": f"""Create a risk removal/guarantee section.
-Dimensions: 1200x500 pixels.
+Dimensions: {width}x{heights['10_risk_removal']} pixels.
 {style_anchor}
 
 Background: White
@@ -306,54 +341,54 @@ Layout:
 Include: Trust seal, shield icon, money-back imagery, accordion-style FAQ.
 Mood: Safe, secure, no-risk.
 """,
-            "width": 1200,
-            "height": 500,
+            "width": width,
+            "height": heights["10_risk_removal"],
             "filename": "10_risk_removal.png"
         },
 
         "11_comparison": {
             "prompt": f"""Create a before/after comparison section.
-Dimensions: 1200x400 pixels.
+Dimensions: {width}x{heights['11_comparison']} pixels.
 {style_anchor}
 
 Background: Light gray (#F3F4F6)
 
 Layout:
-- Two columns side by side
-- Left column: "Without" (red X marks, negative items)
-- Right column: "With" (green checkmarks, positive items)
+- {comparison_layout}
+- Left/top column: "Without" (red X marks, negative items)
+- Right/bottom column: "With" (green checkmarks, positive items)
 - Bottom: "Which do you choose?" prompt
 
 Clear visual contrast between the two paths.
 """,
-            "width": 1200,
-            "height": 400,
+            "width": width,
+            "height": heights["11_comparison"],
             "filename": "11_comparison.png"
         },
 
         "12_target_filter": {
             "prompt": f"""Create a target audience filter section.
-Dimensions: 1200x400 pixels.
+Dimensions: {width}x{heights['12_target_filter']} pixels.
 {style_anchor}
 
 Background: White
 
 Layout:
-- Two columns
-- Left: "이런 분께 추천" (green theme, checkmarks)
-- Right: "이런 분은 비추천" (gray theme, X marks)
+- {comparison_layout}
+- Left/top: "이런 분께 추천" (green theme, checkmarks)
+- Right/bottom: "이런 분은 비추천" (gray theme, X marks)
 
 Include: Clear icons, honest filtering, professional layout.
 Target concept: "{target}"
 """,
-            "width": 1200,
-            "height": 400,
+            "width": width,
+            "height": heights["12_target_filter"],
             "filename": "12_target_filter.png"
         },
 
         "13_final_cta": {
             "prompt": f"""Create a final call-to-action section.
-Dimensions: 1200x600 pixels.
+Dimensions: {width}x{heights['13_final_cta']} pixels.
 {style_anchor}
 
 Background: Gradient {primary} (darker, more urgent)
@@ -363,14 +398,14 @@ Layout:
 - Center: Price display
   - Original: {price.get('original', '199,000원')} (strikethrough)
   - Discounted: {price.get('discounted', '99,000원')} (highlighted, large)
-- Large CTA button: "지금 시작하기" with {accent} color
+- {"Full-width" if mobile else "Large"} CTA button: "지금 시작하기" with {accent} color
 - Bottom: Urgency reminder "{urgency.get('value', '한정 수량')}"
 
 High contrast, attention-grabbing, final push to action.
 Include: Glowing CTA button effect, urgency indicators, professional close.
 """,
-            "width": 1200,
-            "height": 600,
+            "width": width,
+            "height": heights["13_final_cta"],
             "filename": "13_final_cta.png"
         }
     }
@@ -389,7 +424,8 @@ def save_prompts(prompts: Dict, output_path: str):
 def generate_landing_page(
     brief: Optional[Dict[str, Any]] = None,
     output_dir: str = "output",
-    skip_generation: bool = False
+    skip_generation: bool = False,
+    mobile: bool = False
 ) -> Optional[str]:
     """
     전체 상세페이지 생성 파이프라인을 실행합니다.
@@ -398,11 +434,15 @@ def generate_landing_page(
         brief: 제품 정보 (없으면 샘플 사용)
         output_dir: 출력 디렉토리
         skip_generation: True면 이미지 생성 스킵 (스티칭만)
+        mobile: True면 430px 모바일 버전 생성
 
     Returns:
         최종 페이지 경로
     """
-    output_dir = str(PROJECT_ROOT / output_dir)
+    if mobile:
+        output_dir = str(PROJECT_ROOT / output_dir / "mobile")
+    else:
+        output_dir = str(PROJECT_ROOT / output_dir)
     sections_dir = os.path.join(output_dir, "sections")
 
     # 디렉토리 생성
@@ -419,9 +459,11 @@ def generate_landing_page(
     print(f"Brief saved: {brief_path}")
 
     # 프롬프트 생성
-    print("\nGenerating prompts...")
-    prompts = generate_section_prompts(brief)
-    prompts_path = os.path.join(output_dir, "gemini_prompts.json")
+    mode_label = "mobile (430px)" if mobile else "desktop (1200px)"
+    print(f"\nGenerating prompts [{mode_label}]...")
+    prompts = generate_section_prompts(brief, mobile=mobile)
+    prompts_filename = "gemini_prompts_mobile.json" if mobile else "gemini_prompts.json"
+    prompts_path = os.path.join(output_dir, prompts_filename)
     save_prompts(prompts, prompts_path)
 
     if not skip_generation:
@@ -459,8 +501,9 @@ def generate_landing_page(
     print("Stitching final page...")
     print("="*50)
 
-    final_png = os.path.join(output_dir, "final_page.png")
-    final_pdf = os.path.join(output_dir, "final_page.pdf")
+    suffix = "_mobile" if mobile else ""
+    final_png = os.path.join(output_dir, f"final_page{suffix}.png")
+    final_pdf = os.path.join(output_dir, f"final_page{suffix}.pdf")
 
     # PNG 생성
     result = stitch_from_directory(sections_dir, final_png)
@@ -486,11 +529,18 @@ def generate_landing_page(
 
 
 if __name__ == "__main__":
-    # 샘플 상세페이지 생성
+    import argparse
+    parser = argparse.ArgumentParser(description="상세페이지 생성기")
+    parser.add_argument("--mobile", action="store_true", help="모바일 430px 버전 생성")
+    parser.add_argument("--skip", action="store_true", help="이미지 생성 스킵 (스티칭만)")
+    parser.add_argument("--output", default="output", help="출력 디렉토리")
+    args = parser.parse_args()
+
     result = generate_landing_page(
-        brief=None,  # 샘플 사용
-        output_dir="output",
-        skip_generation=False  # 실제 생성
+        brief=None,
+        output_dir=args.output,
+        skip_generation=args.skip,
+        mobile=args.mobile
     )
 
     if result:

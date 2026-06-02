@@ -201,6 +201,30 @@ CTA 버튼:
     "comparison": "background_alt",
     "target_filter": "background",
     "final_cta": "primary gradient"
+  },
+  "mobile": {
+    "canvas_width": 430,
+    "layout": "single_column",
+    "padding_horizontal": 20,
+    "section_padding_vertical": 56,
+    "card_gap": 16,
+    "button_min_height": 52,
+    "typography_scale": 0.75,
+    "section_heights": {
+      "01_hero": 700,
+      "02_pain": 900,
+      "03_problem": 750,
+      "04_story": 900,
+      "05_solution": 500,
+      "06_how_it_works": 1000,
+      "07_social_proof": 1200,
+      "08_authority": 700,
+      "09_benefits": 1000,
+      "10_risk_removal": 750,
+      "11_comparison": 600,
+      "12_target_filter": 600,
+      "13_final_cta": 700
+    }
   }
 }
 ```

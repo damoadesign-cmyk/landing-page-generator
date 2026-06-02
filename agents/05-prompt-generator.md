@@ -384,9 +384,65 @@ VISUAL:
 - Countdown or scarcity indicator
 ```
 
+## 모바일 모드 (Mobile Mode)
+
+`--mobile` 플래그로 실행 시 430px 모바일 버전 프롬프트를 생성합니다.
+
+### 모바일 공통 스타일 앵커
+
+```
+=== CRITICAL REQUIREMENTS ===
+1. EXACT DIMENSIONS: Image must be EXACTLY 430px wide
+2. FULL BLEED: Content fills ENTIRE 430px width
+3. SINGLE COLUMN LAYOUT: All content in single vertical column
+4. MOBILE UX: Large touch targets (min 52px), 20px side padding
+
+=== MOBILE TYPOGRAPHY ===
+- Headline: 36-42px Bold
+- Subheadline: 18-22px SemiBold
+- Body: 16px Regular, line-height 1.7
+- CTA Button: 18px Bold, full-width preferred
+```
+
+### 모바일 섹션별 높이
+
+| 섹션 | 모바일 높이 |
+|------|------------|
+| 01 Hero | 700px |
+| 02 Pain | 900px |
+| 03 Problem | 750px |
+| 04 Story | 900px |
+| 05 Solution | 500px |
+| 06 How It Works | 1000px |
+| 07 Social Proof | 1200px |
+| 08 Authority | 700px |
+| 09 Benefits | 1000px |
+| 10 Risk Removal | 750px |
+| 11 Comparison | 600px |
+| 12 Target Filter | 600px |
+| 13 Final CTA | 700px |
+
+### 모바일 출력 형식
+
+`output/gemini_prompts_mobile.json` 파일 생성:
+
+```json
+{
+  "section_01_hero": {
+    "prompt": "...",
+    "width": 430,
+    "height": 700,
+    "filename": "01_hero.png"
+  },
+  ...
+}
+```
+
+---
+
 ## 출력 형식
 
-`output/gemini_prompts.json` 파일 생성:
+`output/gemini_prompts.json` 파일 생성 (데스크탑 기본):
 
 ```json
 {
