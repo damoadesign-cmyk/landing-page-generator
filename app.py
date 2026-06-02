@@ -588,5 +588,6 @@ def _build_state(c, product, orig_p, disc_p, period, urgency, style):
 
 if __name__ == "__main__":
     OUTPUT_DIR.mkdir(exist_ok=True)
-    print("\n  상세페이지 에디터 →  http://localhost:5000\n")
-    app.run(debug=False, port=5000)
+    port = int(os.environ.get("PORT", 5000))
+    print(f"\n  상세페이지 에디터 →  http://localhost:{port}\n")
+    app.run(host="0.0.0.0", debug=False, port=port)
